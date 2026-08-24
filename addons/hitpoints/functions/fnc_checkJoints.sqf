@@ -93,7 +93,6 @@ private _limbWrapStatus = _wrappedJointArray select _jointGroupIndex;
     };
     TRACE_3("level",_typeLabel,_joint,_limbLabel);
     if (_typeLabel != "") then {
-        [_patient, "quick_view", LSTRING(JointLog)] call EFUNC(circulation,removeLog);
         [_patient, "quick_view", LSTRING(JointLog), [[_medic] call ACEFUNC(common,getName), _typeLabel, _joint, _limbLabel]] call ACEFUNC(medical_treatment,addToLog);
     };
 } forEach _limbJointStatus;

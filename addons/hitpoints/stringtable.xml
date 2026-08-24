@@ -630,6 +630,15 @@
         <Key ID="STR_KAT_Hitpoints_jointInjuryGUI">
             <English>Inflamed Joint</English>
         </Key>
+        <Key ID="STR_KAT_Hitpoints_jointInjuryGUIWrapped">
+            <English>Wrapped Joint</English>
+        </Key>
+        <Key ID="STR_KAT_Hitpoints_jointInjuryGUIWrappedIced">
+            <English>Wrapped/Iced Joint</English>
+        </Key>
+        <Key ID="STR_KAT_Hitpoints_jointInjuryGUIIced">
+            <English>Iced Joint</English>
+        </Key>
         <Key ID="STR_KAT_Hitpoints_SETTING_longTermBandages">
             <English>Long Term Bandages</English>
         </Key>

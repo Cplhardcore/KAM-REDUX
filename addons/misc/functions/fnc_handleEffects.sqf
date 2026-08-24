@@ -28,19 +28,16 @@ if (ACEGVAR(common,OldIsCamera) || {!alive ACE_player}) exitWith {
 BEGIN_COUNTER(handleEffects);
 
 // - Current state info -------------------------------------------------------
-private _bleedingStrength = GET_BLOOD_LOSS(ACE_player);
 private _bloodVolume      = GET_BLOOD_VOLUME_LITERS(ACE_player);
 private _unconscious      = IS_UNCONSCIOUS(ACE_player);
 private _heartRate        = GET_HEART_RATE(ACE_player);
 private _pain             = GET_PAIN_PERCEIVED(ACE_player);
-private _bleedRates = ACE_player getVariable [VAR_BODY_BLEED_RATE, [0,0,0,0,0,0,0,0,0,0,0,0]];
-private _hasExternalBleeding = (selectMax _bleedRates) > 0;
+private _bleedRates = ACE_player getVariable [VAR_EXTERNAL_BODY_BLEED_RATE, [0,0,0,0,0,0,0,0,0,0,0,0]];
 // Indicate if unit is bleeding at all
-if (_hasExternalBleeding) then {
-    _bleedingStrength = _bleedingStrength;
-} else {
-    _bleedingStrength = 0;
-};
+private _bleedingStrength = 0;
+{
+    _bleedingStrength = _bleedingStrength + _x;
+} forEach _bleedRates;
 
 if ((!ACEGVAR(medical_feedback,heartBeatEffectRunning)) && {_heartRate != 0} && {(_heartRate > 160) || {_heartRate < 60}}) then {
     TRACE_1("Starting heart beat effect",_heartRate);
