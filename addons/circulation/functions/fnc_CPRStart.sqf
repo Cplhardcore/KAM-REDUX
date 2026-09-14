@@ -25,7 +25,7 @@ GVAR(CPRTarget) = _patient;
 GVAR(CPRProvider) = _medic;
 GVAR(CPRDisplayActive) = false;
 GVAR(PulseOxDisplay) = false;
-
+GVAR(CapnographDisplay) = false;
 GVAR(CPRCancel_EscapeID) = [0x01, [false, false, false], {
     GVAR(CPRTarget) setVariable [QACEGVAR(medical,CPR_provider), objNull, true];
 }, "keydown", "", false, 0] call CBA_fnc_addKeyHandler;
@@ -34,12 +34,23 @@ GVAR(CPRCancel_MouseID) = [0xF0, [false, false, false], {
     GVAR(CPRTarget) setVariable [QACEGVAR(medical,CPR_provider), objNull, true];
 }, "keydown", "", false, 0] call CBA_fnc_addKeyHandler;
 
+GVAR(CPRPause) = [0xF2, [false, false, false], {
+    private _paused = !(GVAR(CPRTarget) getVariable [QGVAR(CPRPaused), false]);
+    GVAR(CPRTarget) setVariable [QGVAR(CPRPaused), _paused, true];
+    if (_paused) then {
+        [LLSTRING(PausedCPR), 1.5, _medic] call ACEFUNC(common,displayTextStructured);
+         [_medic, "AinvPknlMstpSnonWnonDnon_medicEnd", 2] call ACEFUNC(common,doAnimation);
+    } else {
+        [LLSTRING(StartCPR), 1.5, _medic] call ACEFUNC(common,displayTextStructured);
+    }
+}, "keydown", "", false, 0] call CBA_fnc_addKeyHandler;
+
 GVAR(CPRDevice_Iterate) = [0xF1, [false, false, false], {
     private _deviceCode = GVAR(CPRTarget) getVariable [QGVAR(deviceCode), 0];
-    _deviceCode = [(_deviceCode + 1), 1] select (_deviceCode == 2);
-    private _deviceArray = [true,(GVAR(CPRTarget) getVariable [QEGVAR(breathing,pulseoximeter), false]),((GVAR(CPRTarget) getVariable [QGVAR(DefibrillatorPads_Connected),false] && ((GVAR(CPRTarget) getVariable [QGVAR(Defibrillator_Provider),[-1,-1,-1]] select 2) isEqualTo 'kat_X_AED')) || (GVAR(CPRTarget) getVariable [QGVAR(AED_X_VitalsMonitor_Connected),false]))];
+    _deviceCode = [(_deviceCode + 1), 1] select (_deviceCode == 3);
+    private _deviceArray = [true,(GVAR(CPRTarget) getVariable [QEGVAR(breathing,pulseoximeter), false]),((GVAR(CPRTarget) getVariable [QGVAR(DefibrillatorPads_Connected),false] && ((GVAR(CPRTarget) getVariable [QGVAR(Defibrillator_Provider),[-1,-1,-1]] select 2) isEqualTo 'kat_X_AED')) || (GVAR(CPRTarget) getVariable [QGVAR(AED_X_VitalsMonitor_Connected),false])),(GVAR(CPRTarget) getVariable [QGVAR(capnographConnected),false])];
         while { !(_deviceArray select _deviceCode) } do {
-            _deviceCode = [0, (_deviceCode + 1)] select (_deviceCode < 2);
+            _deviceCode = [0, (_deviceCode + 1)] select (_deviceCode < 3);
         };
     GVAR(CPRTarget) setVariable [QGVAR(deviceCode), _deviceCode, true];
     true
@@ -71,12 +82,26 @@ if (_notInVehicle) then {
         [_idPFH] call CBA_fnc_removePerFrameHandler;
         GVAR(CPRDisplayActive) = false;
         GVAR(PulseOxDisplay) = false;
+        GVAR(CapnographDisplay) = false;
 
         "CPR_MONITOR" cutText ["", "PLAIN",0,true];
         _patient setVariable [QGVAR(deviceCode), 0, true];
     };
 
     switch (true) do {
+        case (_deviceCode == 3): {
+            if ((_patient getVariable [QGVAR(capnographConnected), false])) then {
+                if !(GVAR(CapnographDisplay)) then {
+                    "CPR_MONITOR" cutText ["", "PLAIN",0,true];
+                    "CPR_MONITOR" cutRsc ["CPR_EMMA", "PLAIN", 0, true];
+                    GVAR(CapnographDisplay) = true;
+                    [_medic, GVAR(CPRTarget)] call FUNC(Capnograph_ViewMonitor);
+                };
+            } else {
+                "CPR_MONITOR" cutText ["", "PLAIN",0,true];
+                GVAR(CapnographDisplay) = false;
+            };
+        };
         case (_deviceCode == 2): {
             if ((_patient getVariable [QGVAR(DefibrillatorPads_Connected),false] && ((_patient getVariable [QGVAR(Defibrillator_Provider),[-1,-1,-1]] select 2) isEqualTo 'kat_X_AED')) || (_patient getVariable [QGVAR(AED_X_VitalsMonitor_Connected),false])) then {
                 if !(GVAR(CPRDisplayActive)) then {
@@ -103,14 +128,14 @@ if (_notInVehicle) then {
                 GVAR(PulseOxDisplay) = false;
             };
         };
-        case (_deviceCode == 0): { "CPR_MONITOR" cutText ["", "PLAIN"]; GVAR(PulseOxDisplay) = false; GVAR(CPRDisplayActive) = false;};
+        case (_deviceCode == 0): { "CPR_MONITOR" cutText ["", "PLAIN"]; GVAR(PulseOxDisplay) = false; GVAR(CPRDisplayActive) = false; GVAR(CapnographDisplay) = false;};
     };
 }, 2, [_medic, _patient]] call CBA_fnc_addPerFrameHandler;
 
 [{
     params ["_medic", "_patient", "_notInVehicle", "_CPRStartTime"];
 
-    [LLSTRING(StopCPR), LLSTRING(ChangeCPRDevice), ""] call ACEFUNC(interaction,showMouseHint);
+    [LLSTRING(StopCPR), LLSTRING(ChangeCPRDevice), LLSTRING(PauseCPR)] call ACEFUNC(interaction,showMouseHint);
     [LLSTRING(StartCPR), 1.5, _medic] call ACEFUNC(common,displayTextStructured);
 
     [{
@@ -142,6 +167,7 @@ if (_notInVehicle) then {
             [GVAR(CPRCancel_EscapeID), "keydown"] call CBA_fnc_removeKeyHandler;
             [GVAR(CPRCancel_MouseID), "keydown"] call CBA_fnc_removeKeyHandler;
             [GVAR(CPRDevice_Iterate), "keydown"] call CBA_fnc_removeKeyHandler;
+            [GVAR(CPRPause), "keydown"] call CBA_fnc_removeKeyHandler;
 
             if (_notInVehicle) then {
                 [_medic, "AinvPknlMstpSnonWnonDnon_medicEnd", 2] call ACEFUNC(common,doAnimation);
@@ -157,7 +183,7 @@ if (_notInVehicle) then {
             [LLSTRING(CancelCPR), 1.5, _medic] call ACEFUNC(common,displayTextStructured);
         };
 
-        if (loopCPR) then {
+        if (loopCPR && !(_patient getVariable [QGVAR(CPRPaused), false])) then {
             [QACEGVAR(common,switchMove), [_medic, "kat_CPR"]] call CBA_fnc_globalEvent;
             loopCPR = false;
 
@@ -182,7 +208,9 @@ if (_notInVehicle) then {
         if ((_patient getVariable [QACEGVAR(medical,CPR_provider), objNull]) isEqualTo objNull) exitWith {
             [_idPFH] call CBA_fnc_removePerFrameHandler;
         };
-        [_medic, _patient] call FUNC(cprSuccess);
+        if !(_patient getVariable [QGVAR(CPRPaused), false]) then {
+            [_medic, _patient] call FUNC(cprSuccess);
+        };
     }, 5, [_medic, _patient]] call CBA_fnc_addPerFrameHandler;
 }, [_medic, _patient], 7.5] call CBA_fnc_waitAndExecute;
 

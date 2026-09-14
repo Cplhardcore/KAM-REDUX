@@ -73,8 +73,6 @@ private _limbWrapStatus = _wrappedJointArray select _jointGroupIndex;
         case (((_level >= 1) && (_level < 3)) && (_isIced)): { localize LSTRING(JointInjury_IcedSprain) };
         case ((_level > 0) && (_level < 1)): { localize LSTRING(JointInjury_Strain) };
         case ((_level >= 1) && (_level < 3)): { localize LSTRING(JointInjury_Sprain) };
-        case (_level == 1): { localize LSTRING(JointInjury_InflamedStrain) };
-        case ((_level == 2)): { localize LSTRING(JointInjury_InflamedSprain) };
         default {""};
     };
     private _limbLabel = switch (true) do {
@@ -95,7 +93,6 @@ private _limbWrapStatus = _wrappedJointArray select _jointGroupIndex;
     };
     TRACE_3("level",_typeLabel,_joint,_limbLabel);
     if (_typeLabel != "") then {
-        [_patient, "quick_view", LSTRING(JointLog)] call EFUNC(circulation,removeLog);
         [_patient, "quick_view", LSTRING(JointLog), [[_medic] call ACEFUNC(common,getName), _typeLabel, _joint, _limbLabel]] call ACEFUNC(medical_treatment,addToLog);
     };
 } forEach _limbJointStatus;

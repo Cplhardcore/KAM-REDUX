@@ -2586,5 +2586,8 @@
             <English>Failed to place ETT</English>
             <Spanish>Colocación del tubo torácico fallida</Spanish>
         </Key>
+        <Key ID="STR_KAT_Airway_capnographyEmma">
+            <English>EMMA: ETCO2:%1, RR:%2</English>
+        </Key>
     </Package>
 </Project>

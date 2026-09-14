@@ -27,7 +27,7 @@ params ["_medic", "_patient", ["_pocket", false], ["_useOxygen", false], ["_oxyg
 _patient setVariable [QGVAR(BVMInUse), true, true];
 _medic setVariable [QGVAR(isPerformingBVM), true, true];
 GVAR(BVMTarget) = _patient;
-
+GVAR(BVMTarget) setVariable [QGVAR(BVMRate), 12 , true];
 GVAR(BVMCancel_EscapeID) = [0x01, [false, false, false], {
     GVAR(BVMTarget) setVariable [QGVAR(BVMInUse), false, true];
 }, "keydown", "", false, 0] call CBA_fnc_addKeyHandler;
@@ -38,15 +38,33 @@ GVAR(BVMCancel_MouseID) = [0xF0, [false, false, false], {
 
 GVAR(CPRDevice_Iterate) = [0xF1, [false, false, false], {
     private _deviceCode = GVAR(BVMTarget) getVariable [QEGVAR(circulation,deviceCode), 0];
-    _deviceCode = [(_deviceCode + 1), 1] select (_deviceCode == 2);
-    private _deviceArray = [true,(GVAR(BVMTarget) getVariable [QGVAR(pulseoximeter), false]),((GVAR(BVMTarget) getVariable [QEGVAR(circulation,DefibrillatorPads_Connected),false] && ((GVAR(BVMTarget) getVariable [QEGVAR(circulation,Defibrillator_Provider),[-1,-1,-1]] select 2) isEqualTo 'kat_X_AED')) || (GVAR(BVMTarget) getVariable [QEGVAR(circulation,AED_X_VitalsMonitor_Connected),false]))];
+    _deviceCode = [(_deviceCode + 1), 1] select (_deviceCode == 3);
+    private _deviceArray = [true,
+            (GVAR(BVMTarget) getVariable [QGVAR(pulseoximeter), false]),
+            ((GVAR(BVMTarget) getVariable [QEGVAR(circulation,DefibrillatorPads_Connected),false] && ((GVAR(BVMTarget) getVariable [QEGVAR(circulation,Defibrillator_Provider),[-1,-1,-1]] select 2) isEqualTo 'kat_X_AED')) || (GVAR(BVMTarget) getVariable [QEGVAR(circulation,AED_X_VitalsMonitor_Connected),false])),
+            (GVAR(CPRTarget) getVariable [QEGVAR(circulation,capnographConnected),false])];
         while { !(_deviceArray select _deviceCode) } do {
-            _deviceCode = [0, (_deviceCode + 1)] select (_deviceCode < 2);
+            _deviceCode = [0, (_deviceCode + 1)] select (_deviceCode < 3);
         };
     GVAR(BVMTarget) setVariable [QEGVAR(circulation,deviceCode), _deviceCode, true];
     true
 }, "keydown", "", false, 0] call CBA_fnc_addKeyHandler;
 
+GVAR(BVMSpeedUp) = [0xF8, [false, false, false], {
+    private _rate = GVAR(BVMTarget) getVariable [QGVAR(BVMRate), 15];
+    GVAR(BVMTarget) setVariable [QGVAR(BVMRate), ((_rate + 1) min 25) , true];
+    private _name = format [LLSTRING(BVMRate_gui), ((_rate + 1) min 25)];
+    [_name, 1.5, _medic] call ACEFUNC(common,displayTextStructured);
+}, "keydown", "", false, 0] call CBA_fnc_addKeyHandler;
+GVAR(BVMSpeedDown) = [0xF9, [false, false, false], {
+    private _rate = GVAR(BVMTarget) getVariable [QGVAR(BVMRate), 15];
+    GVAR(BVMTarget) setVariable [QGVAR(BVMRate), ((_rate - 1) max 5) , true];
+    private _name = format [LLSTRING(BVMRate_gui), ((_rate - 1) max 5)];
+    [_name, 1.5, _medic] call ACEFUNC(common,displayTextStructured);
+}, "keydown", "", false, 0] call CBA_fnc_addKeyHandler;
+GVAR(BVMDisplayActive) = false;
+GVAR(PulseOxDisplay) = false;
+GVAR(CapnographDisplay) = false;
 [{
     params ["_args", "_idPFH"];
     _args params ["_medic", "_patient"];
@@ -56,12 +74,26 @@ GVAR(CPRDevice_Iterate) = [0xF1, [false, false, false], {
     if !(_patient getVariable [QGVAR(BVMInUse), false]) exitWith {
         [_idPFH] call CBA_fnc_removePerFrameHandler;
         GVAR(BVMDisplayActive) = false;
-
+        GVAR(PulseOxDisplay) = false;
+        GVAR(CapnographDisplay) = false;
         "CPR_MONITOR" cutText ["", "PLAIN",0,true];
         _patient setVariable [QGVAR(deviceCode), 0, true];
     };
 
     switch (true) do {
+        case (_deviceCode == 3): {
+            if ((_patient getVariable [QEGVAR(circulation,capnographConnected), false])) then {
+                if !(GVAR(CapnographDisplay)) then {
+                    "CPR_MONITOR" cutText ["", "PLAIN",0,true];
+                    "CPR_MONITOR" cutRsc ["CPR_EMMA", "PLAIN", 0, true];
+                    GVAR(CapnographDisplay) = true;
+                    [_medic, GVAR(BVMTarget)] call EFUNC(circulation,Capnograph_ViewMonitor);
+                };
+            } else {
+                "CPR_MONITOR" cutText ["", "PLAIN",0,true];
+                GVAR(CapnographDisplay) = false;
+            };
+        };
         case (_deviceCode == 2): {
             if ((_patient getVariable [QEGVAR(circulation,DefibrillatorPads_Connected),false] && ((_patient getVariable [QEGVAR(circulation,Defibrillator_Provider),[-1,-1,-1]] select 2) isEqualTo 'kat_X_AED')) || (_patient getVariable [QEGVAR(circulation,AED_X_VitalsMonitor_Connected),false])) then {
                 if !(GVAR(BVMDisplayActive)) then {
@@ -111,7 +143,7 @@ GVAR(BVM_timeOut) = true;
 [{
     params ["_medic", "_patient", "_pocket", "_useOxygen", "_oxygenOrigin", "_notInVehicle"];
 
-    [LLSTRING(UseBVM_PutAway), LELSTRING(circulation,ChangeCPRDevice), ""] call ACEFUNC(interaction,showMouseHint);
+    [LLSTRING(UseBVM_PutAway), LELSTRING(circulation,ChangeCPRDevice), LLSTRING(changeBVMRate)] call ACEFUNC(interaction,showMouseHint);
     [LLSTRING(UseBVM_Start), 1.5, _medic] call ACEFUNC(common,displayTextStructured);
 
     [{
@@ -134,6 +166,8 @@ GVAR(BVM_timeOut) = true;
             [GVAR(BVMCancel_EscapeID), "keydown"] call CBA_fnc_removeKeyHandler;
             [GVAR(BVMCancel_MouseID), "keydown"] call CBA_fnc_removeKeyHandler;
             [GVAR(BVMDevice_Iterate), "keydown"] call CBA_fnc_removeKeyHandler;
+            [GVAR(BVMSpeedUp), "keydown"] call CBA_fnc_removeKeyHandler;
+            [GVAR(BVMSpeedDown), "keydown"] call CBA_fnc_removeKeyHandler;
 
             if (_notInVehicle) then {
                 [_medic, "AinvPknlMstpSnonWnonDnon_medicEnd", 2] call ACEFUNC(common,doAnimation);
@@ -240,8 +274,8 @@ GVAR(BVM_timeOut) = true;
             };
 
             playSound3D [QPATHTOF_SOUND(audio\squeeze_BVM.ogg), _patient, false, getPosASL _patient, 8, 1, 15];
-            private _breathrate = GET_BREATHING_RATE(_patient);
-            private _bvmRate = 60/_breathrate;
+            private _rate = _patient getVariable [QGVAR(BVMRate), 15];
+            private _bvmRate = 60/_rate;
             [{ // Squeeze BVM every 5 seconds
                 params ["_patient"];
 

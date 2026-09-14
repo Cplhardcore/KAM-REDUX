@@ -39,6 +39,15 @@
     true
 ] call CBA_fnc_addSetting;
 
+[
+    QGVAR(enableEverythingOxymask),
+    "CHECKBOX",
+    [LLSTRING(SETTING_enableEverythingOxymask),LLSTRING(SETTING_enableEverythingOxymask_DESC)],
+    [CBA_SETTINGS_CAT, ELSTRING(GUI,SubCategory_Basic)],
+    [false],
+    true
+] call CBA_fnc_addSetting;
+
 //Enable Check Breathing medical action
 [
     QGVAR(enableCheckBreathing),
@@ -590,6 +599,15 @@
     [LLSTRING(SETTING_locationProvideOxygen), LLSTRING(SETTING_locationProvideOxygen_DESC)],
     [CBA_SETTINGS_CAT, LSTRING(SubCategory_Items)],
     [[0, 1, 2, 3], ["STR_ACE_Common_None", "STR_ACE_Common_Vehicle", "STR_ACE_Medical_Treatment_MedicalFacilities", "STR_ACE_Medical_Treatment_VehiclesAndFacilities"], 3],
+    true
+] call CBA_fnc_addSetting;
+
+[
+    QGVAR(medLvl_EMMA),
+    "LIST",
+    LLSTRING(medLvl_EMMA),
+    [CBA_SETTINGS_CAT, LSTRING(SubCategory_Items)],
+    [[0, 1, 2], ["STR_ACE_Medical_Treatment_Anyone", "STR_ACE_Medical_Treatment_Medics", "STR_ACE_Medical_Treatment_Doctors"], 2],
     true
 ] call CBA_fnc_addSetting;
 
